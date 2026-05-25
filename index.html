@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>واجهة ذكية لحفظ HTML + JSON إلى GitHub</title>
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#dbe3ee;
+      --primary:#2563eb; --primary2:#1d4ed8; --good:#16a34a; --warn:#d97706; --bad:#dc2626;
+      --shadow:0 10px 30px rgba(15,23,42,.08); --radius:20px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;
+      background:linear-gradient(180deg,#eef4ff 0%,var(--bg) 26%,#f8fafc 100%); color:var(--text);
+    }
+    .wrap{max-width:1500px; margin:0 auto; padding:20px}
+    .hero{
+      background:linear-gradient(135deg,#0f172a 0%, #1e3a8a 55%, #2563eb 100%); color:#fff;
+      border-radius:28px; padding:28px; box-shadow:var(--shadow); overflow:hidden; position:relative;
+    }
+    .hero h1{margin:0 0 8px; font-size:clamp(24px,3vw,40px)}
+    .hero p{margin:0; color:rgba(255,255,255,.88); line-height:1.8; max-width:1000px}
+    .grid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:18px}
+    .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px}
+    .card h2{margin:0 0 12px; font-size:18px}
+    .muted{color:var(--muted); font-size:13px}
+    .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .field{display:flex; flex-direction:column; gap:6px; margin-bottom:12px}
+    label{font-size:13px; color:#334155; font-weight:700}
+    input, textarea, select{
+      width:100%; border:1px solid var(--line); border-radius:14px; padding:12px 14px; outline:none;
+      background:#fff; color:var(--text); font:inherit; transition:.15s border-color,.15s box-shadow;
+    }
+    input:focus, textarea:focus, select:focus{border-color:#93c5fd; box-shadow:0 0 0 4px rgba(37,99,235,.10)}
+    textarea{min-height:220px; resize:vertical; line-height:1.7; direction:ltr; text-align:left; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+    .buttons{display:flex; flex-wrap:wrap; gap:10px; margin-top:10px}
+    button{
+      border:0; border-radius:999px; padding:11px 18px; font:inherit; font-weight:800; cursor:pointer;
+      transition:.15s transform,.15s opacity,.15s background; color:#fff;
+    }
+    button:hover{transform:translateY(-1px)}
+    button:disabled{opacity:.55; cursor:not-allowed; transform:none}
+    .btn-primary{background:var(--primary)} .btn-primary:hover{background:var(--primary2)}
+    .btn-good{background:var(--good)} .btn-warn{background:var(--warn)} .btn-bad{background:var(--bad)}
+    .btn-ghost{background:#e2e8f0; color:#0f172a}
+    .status{
+      margin-top:12px; background:#0f172a; color:#e2e8f0; border-radius:14px; padding:12px 14px;
+      min-height:48px; white-space:pre-wrap; line-height:1.7
+    }
+    .pill{display:inline-flex; align-items:center; gap:6px; background:#eff6ff; color:#1d4ed8; padding:7px 12px; border-radius:999px; font-size:12px; font-weight:800; margin-inline-start:8px}
+    .search-list{display:flex; flex-direction:column; gap:8px; margin-top:12px; max-height:280px; overflow:auto}
+    .search-item{
+      display:flex; justify-content:space-between; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line);
+      border-radius:14px; background:#fff;
+    }
+    .search-item b{display:block; margin-bottom:2px}
+    .search-item small{color:var(--muted)}
+    .preview{width:100%; min-height:260px; border:1px solid var(--line); border-radius:14px; background:#fff; overflow:hidden}
+    .preview iframe{width:100%; height:100%; min-height:260px; border:0; background:#fff}
+    .split{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+    .tiny{font-size:12px; color:var(--muted)}
+    .hidden{display:none !important}
+    code.inline{background:#e2e8f0; padding:2px 6px; border-radius:8px}
+    @media (max-width: 980px){
+      .grid,.row,.split{grid-template-columns:1fr}
+      .hero{border-radius:22px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>واجهة ذكية لإدارة ملفات HTML + JSON ورفعها إلى GitHub</h1>
+      <p>
+        أدخل اسم الملف، ثم الصق كود HTML، ثم JSON الخاص به. بعد الحفظ المحلي يظهر زر الرفع إلى GitHub.
+        وتستطيع البحث باسم الملف، فتحه، تعديل JSON، ثم إعادة رفع النسخة الجديدة في نفس السجل.
+      </p>
+      <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:10px;">
+        <span class="pill">GitHub as database</span>
+        <span class="pill">بحث + تعديل</span>
+        <span class="pill">حفظ محلي + رفع</span>
+        <span class="pill">بدون سيرفر</span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>إعدادات GitHub</h2>
+        <div class="row">
+          <div class="field">
+            <label for="owner">اسم المستخدم أو المنظمة</label>
+            <input id="owner" placeholder="مثال: myusername" />
+          </div>
+          <div class="field">
+            <label for="repo">اسم المستودع</label>
+            <input id="repo" placeholder="مثال: html-db" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="branch">الفرع</label>
+            <input id="branch" placeholder="main" value="main" />
+          </div>
+          <div class="field">
+            <label for="token">GitHub Token</label>
+            <input id="token" type="password" placeholder="ضع التوكن هنا" />
+          </div>
+        </div>
+        <div class="muted">سيُحفظ الإعداد محليًا في المتصفح فقط. لا تضع التوكن داخل الملف الذي ستنشره للعامة.</div>
+        <div class="buttons">
+          <button class="btn-ghost" id="saveSettingsBtn">حفظ الإعدادات</button>
+          <button class="btn-ghost" id="loadSettingsBtn">استرجاع الإعدادات</button>
+          <button class="btn-bad" id="clearAllBtn">مسح كل البيانات المحلية</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>بحث باسم الملف</h2>
+        <div class="field">
+          <label for="searchBox">اسم الملف أو جزء منه</label>
+          <input id="searchBox" placeholder="مثال: سجل الأنشطة" />
+        </div>
+        <div class="buttons">
+          <button class="btn-primary" id="searchBtn">بحث في GitHub</button>
+          <button class="btn-ghost" id="refreshIndexBtn">تحديث الفهرس</button>
+        </div>
+        <div class="search-list" id="results"></div>
+        <div class="tiny">يعتمد البحث على ملف الفهرس <code class="inline">db/index.json</code>. هذا يجعل الاسترجاع سريعًا ومناسبًا كقاعدة بيانات بسيطة.</div>
+      </section>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>بيانات الملف</h2>
+        <div class="row">
+          <div class="field">
+            <label for="fileName">اسم الملف</label>
+            <input id="fileName" placeholder="مثال: activity-report" />
+          </div>
+          <div class="field">
+            <label for="slugPreview">المعرف الناتج</label>
+            <input id="slugPreview" disabled value="db/—.json" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="htmlCode">كود HTML للملف</label>
+          <textarea id="htmlCode" placeholder="الصق كود HTML هنا..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="jsonCode">JSON الخاص بالملف</label>
+          <textarea id="jsonCode" placeholder='{"title":"..."}'></textarea>
+        </div>
+
+        <div class="buttons">
+          <button class="btn-primary" id="saveLocalBtn">حفظ محلي</button>
+          <button class="btn-good hidden" id="uploadBtn">الرفع الى github</button>
+          <button class="btn-warn" id="loadTemplateBtn">تحميل مثال</button>
+          <button class="btn-ghost" id="downloadJsonBtn">تنزيل نسخة JSON</button>
+        </div>
+
+        <div class="status" id="status">جاهز.</div>
+      </section>
+
+      <section class="card">
+        <h2>معاينة ومراجعة</h2>
+        <div class="toolbar" style="margin-bottom:10px;">
+          <button class="btn-ghost" id="previewBtn">تحديث المعاينة</button>
+          <button class="btn-ghost" id="copyJsonBtn">نسخ JSON</button>
+          <button class="btn-ghost" id="copyHtmlBtn">نسخ HTML</button>
+        </div>
+        <div class="split">
+          <div>
+            <div class="muted" style="margin-bottom:8px;">المعاينة الحية لكود HTML</div>
+            <div class="preview"><iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:8px;">محتوى JSON المنسق</div>
+            <textarea id="prettyJson" readonly style="min-height:260px; direction:ltr; text-align:left;"></textarea>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      owner: document.getElementById('owner'),
+      repo: document.getElementById('repo'),
+      branch: document.getElementById('branch'),
+      token: document.getElementById('token'),
+      fileName: document.getElementById('fileName'),
+      slugPreview: document.getElementById('slugPreview'),
+      htmlCode: document.getElementById('htmlCode'),
+      jsonCode: document.getElementById('jsonCode'),
+      prettyJson: document.getElementById('prettyJson'),
+      status: document.getElementById('status'),
+      results: document.getElementById('results'),
+      searchBox: document.getElementById('searchBox'),
+      previewFrame: document.getElementById('previewFrame'),
+      uploadBtn: document.getElementById('uploadBtn')
+    };
+
+    const LS_KEYS = {
+      settings: 'smart-github-db.settings.v1',
+      draft: 'smart-github-db.draft.v1',
+      indexCache: 'smart-github-db.index-cache.v1'
+    };
+
+    let currentRecord = null;
+    let localSaved = false;
+
+    const DEFAULT_EXAMPLE = {
+      fileName: 'sijill-al-anshita',
+      htmlCode: `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مثال ملف</title>
+  <style>body{font-family:Arial;padding:24px} .box{border:1px solid #ccc;padding:20px;border-radius:14px}</style>
+</head>
+<body>
+  <div class="box">
+    <h1>مثال</h1>
+    <p>هذا الملف محفوظ داخل GitHub كقاعدة بيانات.</p>
+  </div>
+  <script>
+    console.log('hello');
+  <\/script>
+</body>
+</html>`,
+      jsonCode: JSON.stringify({
+        title: 'سجل الأنشطة اللاصفية',
+        schoolName: 'متوسطة بلسمر',
+        year: '1447 هـ',
+        items: [
+          { week: 1, title: 'المقدمة' },
+          { week: 2, title: 'الأهمية' }
+        ]
+      }, null, 2)
+    };
+
+    function setStatus(msg){ els.status.textContent = msg; }
+
+    function getSettings(){
+      return {
+        owner: els.owner.value.trim(),
+        repo: els.repo.value.trim(),
+        branch: els.branch.value.trim() || 'main',
+        token: els.token.value.trim()
+      };
+    }
+
+    function saveSettings(){
+      localStorage.setItem(LS_KEYS.settings, JSON.stringify(getSettings()));
+      setStatus('تم حفظ الإعدادات محليًا.');
+    }
+
+    function loadSettings(){
+      const raw = localStorage.getItem(LS_KEYS.settings);
+      if(!raw){ setStatus('لا توجد إعدادات محفوظة.'); return; }
+      try{
+        const s = JSON.parse(raw);
+        els.owner.value = s.owner || '';
+        els.repo.value = s.repo || '';
+        els.branch.value = s.branch || 'main';
+        els.token.value = s.token || '';
+        setStatus('تم استرجاع الإعدادات المحفوظة.');
+      }catch(e){ setStatus('تعذر استرجاع الإعدادات: ' + e.message); }
+    }
+
+    function safeSlug(name){
+      return String(name || '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .replace(/[^\w\-\u0600-\u06FF]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+        .toLowerCase();
+    }
+
+    function updateSlugPreview(){
+      const slug = safeSlug(els.fileName.value) || '—';
+      els.slugPreview.value = `db/${slug}.json`;
+    }
+
+    function parseJsonInput(){
+      const raw = els.jsonCode.value.trim();
+      if(!raw) return null;
+      return JSON.parse(raw);
+    }
+
+    function updatePrettyJson(){
+      try{
+        const obj = parseJsonInput();
+        els.prettyJson.value = obj ? JSON.stringify(obj, null, 2) : '';
+        els.jsonCode.value = obj ? JSON.stringify(obj, null, 2) : els.jsonCode.value;
+        return true;
+      }catch(e){
+        els.prettyJson.value = 'JSON غير صالح: ' + e.message;
+        return false;
+      }
+    }
+
+    function renderPreview(){
+      const html = els.htmlCode.value || '<!DOCTYPE html><html><body><p>لا يوجد محتوى</p></body></html>';
+      const doc = els.previewFrame.contentDocument || els.previewFrame.contentWindow.document;
+      doc.open();
+      doc.write(html);
+      doc.close();
+    }
+
+    function saveDraft(){
+      const draft = {
+        fileName: els.fileName.value,
+        htmlCode: els.htmlCode.value,
+        jsonCode: els.jsonCode.value,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(LS_KEYS.draft, JSON.stringify(draft));
+    }
+
+    function loadDraft(){
+      const raw = localStorage.getItem(LS_KEYS.draft);
+      if(!raw) return false;
+      try{
+        const d = JSON.parse(raw);
+        els.fileName.value = d.fileName || '';
+        els.htmlCode.value = d.htmlCode || '';
+        els.jsonCode.value = d.jsonCode || '';
+        updateSlugPreview();
+        updatePrettyJson();
+        renderPreview();
+        localSaved = true;
+        els.uploadBtn.classList.remove('hidden');
+        setStatus('تم تحميل المسودة المحلية.');
+        return true;
+      }catch(e){
+        return false;
+      }
+    }
+
+    async function githubRequest(path, method='GET', body=null){
+      const { owner, repo, branch, token } = getSettings();
+      if(!owner || !repo) throw new Error('أدخل اسم المستخدم/المنظمة واسم المستودع أولاً.');
+      const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}?ref=${encodeURIComponent(branch)}`;
+      const headers = {
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      };
+      if(token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(url, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : null
+      });
+      const text = await res.text();
+      let data;
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+      if(!res.ok){
+        throw new Error(data.message || `GitHub API error: ${res.status}`);
+      }
+      return data;
+    }
+
+    async function getFile(path){
+      const data = await githubRequest(path, 'GET');
+      if(!data || !data.content) return null;
+      const decoded = atob(data.content.replace(/\n/g, ''));
+      return {
+        sha: data.sha,
+        content: decoded,
+        path
+      };
+    }
+
+    async function upsertFile(path, content, message){
+      let sha = null;
+      try{
+        const existing = await getFile(path);
+        sha = existing?.sha || null;
+      }catch(_){ /* create new */ }
+      const body = {
+        message,
+        content: btoa(unescape(encodeURIComponent(content))),
+        branch: getSettings().branch
+      };
+      if(sha) body.sha = sha;
+      return githubRequest(path, 'PUT', body);
+    }
+
+    function buildRecord(){
+      const fileName = els.fileName.value.trim();
+      if(!fileName) throw new Error('اسم الملف مطلوب.');
+      const jsonObj = parseJsonInput();
+      if(jsonObj === null) throw new Error('JSON مطلوب.');
+      return {
+        fileName,
+        slug: safeSlug(fileName),
+        htmlCode: els.htmlCode.value,
+        jsonData: jsonObj,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    async function saveLocally(){
+      try{
+        const record = buildRecord();
+        currentRecord = record;
+        saveDraft();
+        updatePrettyJson();
+        renderPreview();
+        localSaved = true;
+        els.uploadBtn.classList.remove('hidden');
+        setStatus(`تم الحفظ محليًا بنجاح.\nالملف: ${record.fileName}\nالمعرف: db/${record.slug}.json`);
+      }catch(e){
+        setStatus('خطأ في الحفظ المحلي: ' + e.message);
+      }
+    }
+
+    async function uploadToGithub(){
+      try{
+        if(!localSaved) throw new Error('احفظ محليًا أولًا.');
+        const record = currentRecord || buildRecord();
+        const { owner, repo, branch } = getSettings();
+        if(!owner || !repo) throw new Error('أكمل إعدادات GitHub أولًا.');
+
+        const dbPath = `db/${record.slug}.json`;
+        const indexPath = 'db/index.json';
+        const payload = JSON.stringify(record, null, 2);
+
+        setStatus('جارٍ الرفع إلى GitHub...');
+        await upsertFile(dbPath, payload, `Update record ${record.fileName}`);
+
+        let index = [];
+        try{
+          const existingIndex = await getFile(indexPath);
+          if(existingIndex?.content) index = JSON.parse(existingIndex.content);
+        }catch(_){ index = []; }
+
+        const item = {
+          fileName: record.fileName,
+          slug: record.slug,
+          path: dbPath,
+          updatedAt: record.updatedAt,
+          branch
+        };
+        const idx = index.filter(x => x.slug !== record.slug && x.fileName !== record.fileName);
+        idx.unshift(item);
+        await upsertFile(indexPath, JSON.stringify(idx, null, 2), `Update index for ${record.fileName}`);
+
+        setStatus(`تم الرفع بنجاح إلى GitHub.\n${dbPath}\n${indexPath}`);
+      }catch(e){
+        setStatus('فشل الرفع: ' + e.message);
+      }
+    }
+
+    async function searchGithub(){
+      try{
+        const q = els.searchBox.value.trim().toLowerCase();
+        if(!q) throw new Error('اكتب اسم الملف للبحث.');
+        setStatus('جارٍ البحث في الفهرس...');
+        let index = [];
+        const cached = localStorage.getItem(LS_KEYS.indexCache);
+        if(cached){
+          try { index = JSON.parse(cached); } catch { index = []; }
+        }
+        if(!index.length){
+          const remote = await getFile('db/index.json');
+          index = remote?.content ? JSON.parse(remote.content) : [];
+          localStorage.setItem(LS_KEYS.indexCache, JSON.stringify(index));
+        }
+
+        const matches = index.filter(item =>
+          String(item.fileName || '').toLowerCase().includes(q) ||
+          String(item.slug || '').toLowerCase().includes(q)
+        );
+
+        renderResults(matches);
+        setStatus(matches.length
+          ? `تم العثور على ${matches.length} نتيجة.`
+          : 'لا توجد نتائج مطابقة.');
+      }catch(e){
+        setStatus('خطأ في البحث: ' + e.message);
+      }
+    }
+
+    function renderResults(items){
+      els.results.innerHTML = '';
+      if(!items.length){
+        els.results.innerHTML = '<div class="muted">لا توجد نتائج.</div>';
+        return;
+      }
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'search-item';
+        div.innerHTML = `
+          <div>
+            <b>${escapeHtml(item.fileName || item.slug)}</b>
+            <small>${escapeHtml(item.path || '')}</small>
+          </div>
+          <div class="buttons" style="margin:0">
+            <button class="btn-ghost" data-open="${escapeHtmlAttr(item.path || '')}">فتح</button>
+          </div>
+        `;
+        div.querySelector('button').addEventListener('click', () => loadRecord(item.path));
+        els.results.appendChild(div);
+      });
+    }
+
+    async function loadRecord(path){
+      try{
+        setStatus('جارٍ تحميل الملف...');
+        const file = await getFile(path);
+        if(!file) throw new Error('تعذر تحميل الملف.');
+        const record = JSON.parse(file.content);
+        currentRecord = record;
+        els.fileName.value = record.fileName || '';
+        els.htmlCode.value = record.htmlCode || '';
+        els.jsonCode.value = JSON.stringify(record.jsonData ?? {}, null, 2);
+        updateSlugPreview();
+        updatePrettyJson();
+        renderPreview();
+        localSaved = true;
+        els.uploadBtn.classList.remove('hidden');
+        saveDraft();
+        setStatus(`تم تحميل: ${record.fileName || path}\nيمكنك الآن تعديل JSON أو HTML ثم إعادة الرفع.`);
+      }catch(e){
+        setStatus('خطأ في تحميل الملف: ' + e.message);
+      }
+    }
+
+    async function refreshIndex(){
+      try{
+        setStatus('جارٍ تحديث الفهرس...');
+        const remote = await getFile('db/index.json');
+        const index = remote?.content ? JSON.parse(remote.content) : [];
+        localStorage.setItem(LS_KEYS.indexCache, JSON.stringify(index));
+        renderResults(index.slice(0, 30));
+        setStatus(`تم تحديث الفهرس. عدد السجلات: ${index.length}`);
+      }catch(e){
+        setStatus('تعذر تحديث الفهرس: ' + e.message);
+      }
+    }
+
+    function loadTemplate(){
+      els.fileName.value = DEFAULT_EXAMPLE.fileName;
+      els.htmlCode.value = DEFAULT_EXAMPLE.htmlCode;
+      els.jsonCode.value = DEFAULT_EXAMPLE.jsonCode;
+      updateSlugPreview();
+      updatePrettyJson();
+      renderPreview();
+      localSaved = false;
+      els.uploadBtn.classList.add('hidden');
+      setStatus('تم تحميل المثال الجاهز. احفظه محليًا ثم ارفعه.');
+    }
+
+    function downloadJson(){
+      try{
+        const record = buildRecord();
+        const blob = new Blob([JSON.stringify(record, null, 2)], { type: 'application/json;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${record.slug || 'record'}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setStatus('تم تجهيز ملف JSON للتنزيل.');
+      }catch(e){
+        setStatus('تعذر تنزيل JSON: ' + e.message);
+      }
+    }
+
+    function clearAll(){
+      if(!confirm('سيتم حذف الإعدادات والمسودة والفهرس المحلي. هل تريد المتابعة؟')) return;
+      localStorage.removeItem(LS_KEYS.settings);
+      localStorage.removeItem(LS_KEYS.draft);
+      localStorage.removeItem(LS_KEYS.indexCache);
+      els.owner.value = '';
+      els.repo.value = '';
+      els.branch.value = 'main';
+      els.token.value = '';
+      els.fileName.value = '';
+      els.htmlCode.value = '';
+      els.jsonCode.value = '';
+      els.prettyJson.value = '';
+      els.searchBox.value = '';
+      els.results.innerHTML = '';
+      els.uploadBtn.classList.add('hidden');
+      localSaved = false;
+      currentRecord = null;
+      updateSlugPreview();
+      setStatus('تم مسح البيانات المحلية.');
+    }
+
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"]+/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+    }
+    function escapeHtmlAttr(str){ return escapeHtml(str).replace(/'/g, '&#39;'); }
+
+    function bind(){
+      document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+      document.getElementById('loadSettingsBtn').addEventListener('click', loadSettings);
+      document.getElementById('clearAllBtn').addEventListener('click', clearAll);
+      document.getElementById('searchBtn').addEventListener('click', searchGithub);
+      document.getElementById('refreshIndexBtn').addEventListener('click', refreshIndex);
+      document.getElementById('saveLocalBtn').addEventListener('click', saveLocally);
+      document.getElementById('uploadBtn').addEventListener('click', uploadToGithub);
+      document.getElementById('loadTemplateBtn').addEventListener('click', loadTemplate);
+      document.getElementById('downloadJsonBtn').addEventListener('click', downloadJson);
+      document.getElementById('previewBtn').addEventListener('click', () => { updatePrettyJson(); renderPreview(); setStatus('تم تحديث المعاينة.'); });
+      document.getElementById('copyJsonBtn').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(els.jsonCode.value); setStatus('تم نسخ JSON.'); } catch { setStatus('تعذر النسخ.'); }
+      });
+      document.getElementById('copyHtmlBtn').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(els.htmlCode.value); setStatus('تم نسخ HTML.'); } catch { setStatus('تعذر النسخ.'); }
+      });
+
+      els.fileName.addEventListener('input', updateSlugPreview);
+      els.jsonCode.addEventListener('input', () => { updatePrettyJson(); saveDraft(); });
+      els.htmlCode.addEventListener('input', () => { saveDraft(); });
+      els.searchBox.addEventListener('keydown', (e) => { if(e.key === 'Enter') searchGithub(); });
+    }
+
+    (function init(){
+      bind();
+      loadSettings();
+      loadDraft();
+      if(!els.fileName.value) loadTemplate();
+      updateSlugPreview();
+      updatePrettyJson();
+      renderPreview();
+      refreshIndex().catch(()=>{});
+    })();
+  </script>
+</body>
+</html>
